@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EDU-Breakout: Die Jagd nach dem Prozent-Code</title>
+    <style>
+        :root {
+            --primary-color: #2b5c8f;
+            --secondary-color: #1a365d;
+            --accent-color: #e53e3e;
+            --success-color: #38a169;
+            --bg-color: #f7fafc;
+            --card-bg: #ffffff;
+            --text-color: #2d3748;
+            --border-radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            width: 100%;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 3px solid var(--primary-color);
+            padding-bottom: 20px;
+        }
+
+        h1 {
+            color: var(--secondary-color);
+            margin-bottom: 10px;
+            font-size: 2.2rem;
+        }
+
+        .subtitle {
+            color: #718096;
+            font-style: italic;
+        }
+
+        /* SVG-Grafik im Header */
+        .header-illustration {
+            width: 100%;
+            max-height: 180px;
+            margin: 15px auto;
+            display: block;
+        }
+
+        /* Fortschrittsanzeige */
+        .progress-container {
+            background: #edf2f7;
+            padding: 15px;
+            border-radius: var(--border-radius);
+            margin-bottom: 25px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .progress-title {
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--secondary-color);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .code-slots {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 8px;
+        }
+
+        .code-slot {
+            aspect-ratio: 1;
+            background: #cbd5e0;
+            border: 2px solid #a0aec0;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: var(--secondary-color);
+            transition: all 0.3s ease;
+        }
+
+        .code-slot.unlocked {
+            background: #c6f6d5;
+            border-color: var(--success-color);
+            color: #22543d;
+            box-shadow: 0 0 8px rgba(56, 161, 105, 0.4);
+        }
+
+        /* Screens/Räume */
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Buttons */
+        .btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn:hover {
+            background-color: var(--secondary-color);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-success {
+            background-color: var(--success-color);
+        }
+
+        .btn-success:hover {
+            background-color: #2f855a;
+        }
+
+        .btn-danger {
+            background-color: var(--accent-color);
+        }
+
+        .btn-danger:hover {
+            background-color: #c53030;
+        }
+
+        /* Schwierigkeitsgrad-Auswahl */
+        .difficulty-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin: 25px 0;
+        }
+
+        .diff-card {
+            border: 2px solid #e2e8f0;
+            border-radius: var(--border-radius);
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .diff-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .diff-card.leicht { border-color: #48bb78; }
+        .diff-card.leicht:hover { background-color: #f0fff4; }
+        .diff-card.mittel { border-color: #ecc94b; }
+        .diff-card.mittel:hover { background-color: #fffff0; }
+        .diff-card.schwer { border-color: #f56565; }
+        .diff-card.schwer:hover { background-color: #fff5f5; }
+
+        .diff-card.selected {
+            background-color: #ebf8ff !important;
+            border-color: #3182ce !important;
+            box-shadow: 0 0 10px rgba(49, 130, 206, 0.5);
+        }
+
+        /* Story & Rätsel */
+        .story-box {
+            background-color: #ebf8ff;
+            border-left: 5px solid #3182ce;
+            padding: 15px;
+            border-radius: 0 var(--border-radius) var(--border-radius) 0;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+
+        .task-box {
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            border-radius: var(--border-radius);
+            margin-bottom: 20px;
+        }
+
+        .task-question {
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+        }
+
+        /* Inputs */
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .input-field {
+            flex-grow: 1;
+            padding: 12px;
+            font-size: 1rem;
+            border: 2px solid #cbd5e0;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-field:focus {
+            border-color: var(--primary-color);
+        }
+
+        /* Feedback */
+        .feedback {
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-weight: bold;
+            display: none;
+        }
+
+        .feedback.success {
+            background-color: #c6f6d5;
+            color: #22543d;
+            border: 1px solid #38a169;
+            display: block;
+        }
+
+        .feedback.error {
+            background-color: #fed7d7;
+            color: #742a2a;
+            border: 1px solid #e53e3e;
+            display: block;
+        }
+
+        /* Safe-Eingabe */
+        .safe-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            max-width: 300px;
+            margin: 20px auto;
+        }
+
+        .safe-display {
+            background: #2d3748;
+            color: #48bb78;
+            font-family: monospace;
+            font-size: 2rem;
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            letter-spacing: 4px;
+            margin-bottom: 20px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .safe-btn {
+            background: #4a5568;
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .safe-btn:hover {
+            background: #2d3748;
+        }
+
+        .safe-btn.clear { background: var(--accent-color); }
+        .safe-btn.clear:hover { background: #c53030; }
+        .safe-btn.enter { background: var(--success-color); }
+        .safe-btn.enter:hover { background: #2f855a; }
+
+        /* Timer-Anzeige im Header */
+        .timer-badge {
+            font-family: monospace;
+            background: #2d3748;
+            color: #f7fafc;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 20px;
+            text-align: center;
+            font-size: 0.8rem;
+            color: #a0aec0;
+            width: 100%;
+            max-width: 800px;
+        }
+
+        .navigation-btns {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- HEADER -->
+        <header>
+            <svg class="header-illustration" viewBox="0 0 600 180" xmlns="http://www.w3.org/2000/svg">
+                <rect width="600" height="180" rx="10" fill="#1a365d" />
+                <path d="M 0,180 L 150,110 L 300,180 Z" fill="#2a4365" opacity="0.5" />
+                <path d="M 400,180 L 520,130 L 600,180 Z" fill="#2a4365" opacity="0.3" />
+                
+                <rect x="180" y="30" width="240" height="130" rx="5" fill="#f7fafc" />
+                <rect x="200" y="50" width="200" height="10" rx="3" fill="#cbd5e0" />
+                <rect x="200" y="70" width="150" height="10" rx="3" fill="#cbd5e0" />
+                <rect x="200" y="90" width="180" height="10" rx="3" fill="#cbd5e0" />
+                <rect x="200" y="110" width="120" height="10" rx="3" fill="#cbd5e0" />
+
+                <text x="330" y="145" font-family="'Segoe UI', Arial" font-size="55" font-weight="900" fill="#3182ce" opacity="0.85">%</text>
+
+                <circle cx="170" cy="110" r="30" fill="none" stroke="#e2e8f0" stroke-width="8" />
+                <circle cx="170" cy="110" r="30" fill="none" stroke="#4a5568" stroke-width="4" />
+                <line x1="191" y1="131" x2="225" y2="165" stroke="#4a5568" stroke-width="10" stroke-linecap="round" />
+                <line x1="191" y1="131" x2="225" y2="165" stroke="#cbd5e0" stroke-width="4" stroke-linecap="round" />
+
+                <rect x="420" y="70" width="60" height="50" rx="8" fill="#ecc94b" stroke="#d69e2e" stroke-width="2" />
+                <path d="M 435,70 L 435,50 C 435,35 465,35 465,50 L 465,70" fill="none" stroke="#a0aec0" stroke-width="6" stroke-linecap="round" />
+                <circle cx="450" cy="90" r="6" fill="#1a365d" />
+                <path d="M 450,96 L 450,110" stroke="#1a365d" stroke-width="3" stroke-linecap="round" />
+
+                <text x="50" y="60" font-family="Arial" font-size="28" fill="#4299e1" opacity="0.6">p = %</text>
+                <text x="70" y="130" font-family="Arial" font-size="24" fill="#48bb78" opacity="0.5">W = G · p</text>
+                <text x="490" y="60" font-family="Arial" font-size="24" fill="#f56565" opacity="0.6">½ = 50%</text>
+            </svg>
+            <h1>Prozent-Detektive</h1>
+            <p class="subtitle">Löse die Rätsel, sammle die Code-Fragmente und knacke das Schloss!</p>
+        </header>
+
+        <!-- FORTSCHRITTSANZEIGE & TIMER -->
+        <div class="progress-container" id="progressArea" style="display: none;">
+            <div class="progress-title">
+                <span>Dein Code-Schlüsselsatz:</span>
+                <span id="currentDiffDisplay">Schwierigkeit: -</span>
+                <span class="timer-badge" id="timerDisplay">Zeit: 00:00</span>
+            </div>
+            <div class="code-slots">
+                <div class="code-slot" id="slot-1">?</div>
+                <div class="code-slot" id="slot-2">?</div>
+                <div class="code-slot" id="slot-3">?</div>
+                <div class="code-slot" id="slot-4">?</div>
+                <div class="code-slot" id="slot-5">?</div>
+                <div class="code-slot" id="slot-6">?</div>
+                <div class="code-slot" id="slot-7">?</div>
+                <div class="code-slot" id="slot-8">?</div>
+            </div>
+        </div>
+
+        <!-- ================= STARTSEITE ================= -->
+        <div id="screen-start" class="screen active">
+            <div class="story-box">
+                "Willkommen bei den Prozent-Detektiven! Ein neues Abenteuer wartet auf dich. Je nach gewählter Schwierigkeitsstufe erwartet dich ein völlig anderes Szenario: Ein Schul-Mysterium auf der leichten Stufe, ein detektivischer Bankraub auf der mittleren Stufe oder ein hochspannender Cyber-Angriff auf die Landesbank im schweren Modus. Triff deine Entscheidung!"
+            </div>
+            <p style="font-weight: bold; text-align: center; margin-top: 10px;">Wähle eine Schwierigkeitsstufe, um dein maßgeschneidertes Abenteuer zu starten:</p>
+            
+            <div class="difficulty-container">
+                <div class="diff-card leicht" onclick="selectDifficulty('leicht')">
+                    <h3 style="color: #2f855a;">Leicht (Schul-Szenario)</h3>
+                    <p style="font-size: 0.85rem; margin-top: 10px; color: #4a5568;"><strong>„Die verschwundene Kiste“</strong><br>Hilf Hausmeister Herrn Kurz, die weggesperrte Mathe-Kiste von Herrn Gerlinger im Keller der Schule wiederzufinden!</p>
+                </div>
+                <div class="diff-card mittel" onclick="selectDifficulty('mittel')">
+                    <h3 style="color: #b7791f;">Mittel (Bank-Szenario)</h3>
+                    <p style="font-size: 0.85rem; margin-top: 10px; color: #4a5568;"><strong>„Der Tresorraub bei Mr. Promill“</strong><br>Untersuche das verriegelte Hamburger Bankgebäude und überführe den berüchtigten Meisterdieb.</p>
+                </div>
+                <div class="diff-card schwer" onclick="selectDifficulty('schwer')">
+                    <h3 style="color: #9b2c2c;">Schwer (Cyber-Szenario)</h3>
+                    <p style="font-size: 0.85rem; margin-top: 10px; color: #4a5568;"><strong>„Die Cyber-Verschlüsselung“</strong><br>Ein bösartiger Hacker hat die bayerische Landesbank lahmgelegt. Rette als IT-Forensiker das System!</p>
+                </div>
+            </div>
+
+            <div style="text-align: center;">
+                <button class="btn btn-success" id="startBtn" disabled onclick="startGame()">Mission starten</button>
+            </div>
+        </div>
+
+        <!-- ================= RAUM-TEMPLATES (DYNAMISCH BEFÜLLT) ================= -->
+        <!-- Wir nutzen 8 generische Räume, deren Texte per JS dynamisch je nach Geschichte befüllt werden -->
+        <div id="screen-room1" class="screen">
+            <div class="story-box" id="story1">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q1">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans1" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(1)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb1"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn btn-danger" onclick="confirmRestart()">Abbrechen</button>
+                <button class="btn" id="next1" style="display:none;" onclick="goToRoom(2)">Weiter zu Station 2</button>
+            </div>
+        </div>
+
+        <div id="screen-room2" class="screen">
+            <div class="story-box" id="story2">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q2">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans2" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(2)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb2"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(1)">Zurück</button>
+                <button class="btn" id="next2" style="display:none;" onclick="goToRoom(3)">Weiter zu Station 3</button>
+            </div>
+        </div>
+
+        <div id="screen-room3" class="screen">
+            <div class="story-box" id="story3">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q3">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans3" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(3)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb3"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(2)">Zurück</button>
+                <button class="btn" id="next3" style="display:none;" onclick="goToRoom(4)">Weiter zu Station 4</button>
+            </div>
+        </div>
+
+        <div id="screen-room4" class="screen">
+            <div class="story-box" id="story4">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q4">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans4" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(4)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb4"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(3)">Zurück</button>
+                <button class="btn" id="next4" style="display:none;" onclick="goToRoom(5)">Weiter zu Station 5</button>
+            </div>
+        </div>
+
+        <div id="screen-room5" class="screen">
+            <div class="story-box" id="story5">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q5">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans5" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(5)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb5"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(4)">Zurück</button>
+                <button class="btn" id="next5" style="display:none;" onclick="goToRoom(6)">Weiter zu Station 6</button>
+            </div>
+        </div>
+
+        <div id="screen-room6" class="screen">
+            <div class="story-box" id="story6">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q6">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans6" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(6)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb6"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(5)">Zurück</button>
+                <button class="btn" id="next6" style="display:none;" onclick="goToRoom(7)">Weiter zu Station 7</button>
+            </div>
+        </div>
+
+        <div id="screen-room7" class="screen">
+            <div class="story-box" id="story7">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q7">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans7" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(7)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb7"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(6)">Zurück</button>
+                <button class="btn" id="next7" style="display:none;" onclick="goToRoom(8)">Weiter zu Station 8</button>
+            </div>
+        </div>
+
+        <div id="screen-room8" class="screen">
+            <div class="story-box" id="story8">Lade Story...</div>
+            <div class="task-box">
+                <div class="task-question" id="q8">Lade Frage...</div>
+                <div class="input-group">
+                    <input type="text" class="input-field" id="ans8" placeholder="Antwort eingeben...">
+                    <button class="btn" onclick="checkAnswer(8)">Prüfen</button>
+                </div>
+                <div class="feedback" id="fb8"></div>
+            </div>
+            <div class="navigation-btns">
+                <button class="btn" onclick="goToRoom(7)">Zurück</button>
+                <button class="btn btn-success" id="next8" style="display:none;" onclick="goToRoom('safe')">Zum finalen Codeschloss</button>
+            </div>
+        </div>
+
+        <!-- ================= FINALER TRESOR ================= -->
+        <div id="screen-safe" class="screen">
+            <div class="story-box" id="safeStory">
+                Lade finales Szenario...
+            </div>
+
+            <div class="safe-display" id="safeDisplay">--------</div>
+
+            <div class="safe-grid">
+                <button class="safe-btn" onclick="pressSafe('1')">1</button>
+                <button class="safe-btn" onclick="pressSafe('2')">2</button>
+                <button class="safe-btn" onclick="pressSafe('3')">3</button>
+                <button class="safe-btn" onclick="pressSafe('4')">4</button>
+                <button class="safe-btn" onclick="pressSafe('5')">5</button>
+                <button class="safe-btn" onclick="pressSafe('6')">6</button>
+                <button class="safe-btn" onclick="pressSafe('7')">7</button>
+                <button class="safe-btn" onclick="pressSafe('8')">8</button>
+                <button class="safe-btn" onclick="pressSafe('9')">9</button>
+                <button class="safe-btn clear" onclick="clearSafe()">C</button>
+                <button class="safe-btn" onclick="pressSafe('0')">0</button>
+                <button class="safe-btn enter" onclick="checkSafe()">OK</button>
+            </div>
+
+            <div class="feedback" id="safeFeedback"></div>
+
+            <div class="navigation-btns" style="justify-content: center; margin-top: 30px;">
+                <button class="btn btn-danger" onclick="confirmRestart()">Gesamtes Spiel zurücksetzen</button>
+            </div>
+        </div>
+
+        <!-- ================= ERFOLGSSCREEN ================= -->
+        <div id="screen-success" class="screen">
+            <div style="text-align: center; padding: 20px;">
+                <span style="font-size: 5rem;">🏆</span>
+                <h2 style="color: var(--success-color); margin: 20px 0;">Glückwunsch! Abenteuer erfolgreich gelöst!</h2>
+                
+                <div class="story-box" id="successStory" style="text-align: left;">
+                    Lade Erfolgstext...
+                </div>
+
+                <!-- Zeitmessung & Statistik -->
+                <div style="background-color: #edf2f7; padding: 15px; border-radius: 8px; margin: 20px auto; max-width: 400px; border: 1px solid #cbd5e0;">
+                    <p style="font-size: 1.1rem; font-weight: bold; margin-bottom: 5px;">Deine Statistik:</p>
+                    <p>Schwierigkeitsgrad: <strong id="finalDiffSpan" style="color: var(--primary-color); text-transform: uppercase;">-</strong></p>
+                    <p>Benötigte Gesamtzeit: <strong id="finalTimeSpan" style="color: var(--accent-color); font-size: 1.2rem;">00:00</strong></p>
+                </div>
+
+                <button class="btn btn-success" onclick="restartGame()">Erneut spielen</button>
+            </div>
+        </div>
+
+    </div>
+
+    <footer>
+        <p>© 2026 Ernst Gerlinger</p>
+        <p style="margin-top: 5px; font-size: 0.75rem;">Viel Spaß!</p>
+    </footer>
+
+    <!-- INTERNES JAVASCRIPT -->
+    <script>
+        // Datenstruktur für die drei unterschiedlichen Geschichten
+        const stories = {
+            leicht: {
+                intro: "Die Mathe-Kiste der 6b ist spurlos verschwunden! Der liebe, aber leicht schusselige Hausmeister Herr Kurz hat sie in einem stählernen Spind im Schulkeller eingeschlossen, um sie vor einem Schülerstreich zu sichern. Das Problem: Er hat die Kombination für das Vorhängeschloss vergessen. Löse die Rätsel im Schulhaus und finde den Code!",
+                safeIntro: "Du stehst im düsteren Schulkeller direkt vor dem stählernen Spind von Hausmeister Herr Kurz. Das schwere Messingschloss blockiert die Tür. Gib den 8-stelligen Code ein, um die Kiste mit den Klassenarbeiten zu befreien!",
+                success: "Mit einem befriedigenden 'Klack' springt das Schloss auf! Herr Kurz wischt sich erleichtert den Schweiß von der Stirn: 'Hervorragend gemacht, Detektiv! Du hast die Klassenarbeiten der 6b gerettet. Jetzt kann die Schulaufgabe wie geplant geschrieben werden!' Die Schüler jubeln (oder seufzen leise).",
+                rooms: [
+                    "Station 1: Das Lehrerzimmer. Du suchst nach Hinweisen. Auf dem Tisch von Frau Herbst liegt eine Liste über Kopierpapier-Bestände. Um weiterzukommen, musst du ihr helfen, den fehlenden Wert zu ermitteln.",
+                    "Station 2: Der Pausenhof. Du triffst auf die Schülersprecher. Sie werten gerade eine Umfrage über die sportlichen Aktivitäten der Schüler aus. Hilf ihnen, den Prozentsatz zu berechnen, um den Keller-Schlüssel zu erhalten!",
+                    "Station 3: Der Schulgarten. Frau Stetter benötigt eure Hilfe. Helft ihr und ihr erhaltet die nächste Ziffer für euren Code.",
+                    "Station 4: Das Sekretariat. Frau Meyerhöfer zeigt dir eine geänderte Rechnung über neue Hausaufgabenhefte. Der Preis hat sich wegen einer Expressgebühr erhöht. Berechne den Erhöhungsbetrag in Euro, um die Ziffer aufzudecken!",
+                    "Station 5: Die Bibliothek. Frau Stuiber hat alte Bücher aussortiert. Wenn du ihr sagen kannst, wie viele Sachbücher sich noch in der Bücherei befinden, erhältst du die nächste Ziffer.",
+                    "Station 6: Die Physiksammlung. Herr Wesp hat ein neues Messgerät gekauft. Dieses Messgerät für Batterien zeigt die Entladung an. Berechne die verbleibende Ladungsmenge, um die nächste Ziffer zu erhalten.",
+                    "Station 7: Das Direktorat. Herr Dollinger hat sich einen neuen USB-Stick gekauft. Wenn du ihm sagen kannst, wie viel er für den neuen USB-Stick bezahlen muss, dann verrät er dir die vorletzte Ziffer.",
+                    "Station 8: Der Eingang zum Keller. Du stehst vor der hölzernen Kellertür. Darauf hat jemand eine mehrstufige Rabattaufgabe für Basketbälle eingeritzt. Löse sie für die letzte Ziffer!"
+                ]
+            },
+            mittel: {
+                intro: "Der berüchtigte Meisterdieb 'Mr. Promill' hat die Schatzkammer der Hamburger Bank gesperrt. Er hinterließ einen versiegelten Haupttresor und ein Notizbuch voller mathematischer Rätsel zur Prozentrechnung. Nur wer alle 8 Rätsel entschlüsselt, erhält die Ziffern des Codes. Wähle eine Schwierigkeitsstufe und starte die Mission!",
+                safeIntro: "Der Haupttresor der Bank liegt vor dir. Ein gigantisches, rundes Stahltor mit einer elektronischen Zahlentastatur versperrt uns den Weg. Gib den 8-stelligen Code ein, den du in den Räumen gesammelt hast!",
+                success: "Mit einem lauten, mechanischen Klacken schwingt das tonnenschwere Stahltor des Tresors langsam auf. Dahinter findest du nicht nur das entwendete Gold, sondern auch ein unterzeichnetes Glückwunschschreiben von Mr. Promill höchstpersönlich: 'Chapeau, Detektiv! Du hast bewiesen, dass du die Prozentrechnung meisterhaft beherrschst!'",
+                rooms: [
+                    "Raum 1: Der Haupteingang. Du stehst vor der verriegelten Schiebetür der Bank. Neben dem Tastenfeld klebt ein Zettel von Mr. Promill. Berechne den Mehrwertsteuer-Anteil einer Baumaßnahme, um die Tür zu öffnen!",
+                    "Raum 2: Der Aufzug. Die Aufzugtür schließt sich ratternd. Anstelle von Stockwerksknöpfen siehst du ein digitales Display. Berechne die prozentuale Auslastung der Traglast des Aufzugs, um hochzufahren!",
+                    "Raum 3: Das Gewächshaus im Innenhof. Ein digitaler Bewässerungscomputer benötigt deine Hilfe. Berechne den Grundwert der im Frost eingegangenen Nutzpflanzen, um das Tor zu entriegeln.",
+                    "Raum 4: Das Büro des Bankdirektors. Auf dem Tisch liegt ein Dokument über die anstehende Mieterhöhung der Filiale. Berechne die monatliche Erhöhungssumme in Euro, um die Ziffer aufzudecken!",
+                    "Raum 5: Das Archiv. Du entdeckst ein zerrissenes Protokoll über einen Stellenabbau im Archiv. Finde heraus, wie viele Angestellte nach dem prozentualen Verlust noch übrig sind!",
+                    "Raum 6: Die Versorgungsstation. Hier lagern Notfall-Wassertanks für die Kühlung. Du musst den verbleibenden Restwert des Tanks nach einem Leck ermitteln, um weiterzukommen.",
+                    "Raum 7: Der Belüftungsschacht. Du kriechst durch ein enges Rohr und stößt auf eine Wartungsklappe. Berechne den reduzierten Preis eines Lüftungsfilters nach Abzug des Rabatts, um die Klappe zu öffnen.",
+                    "Raum 8: Das Vorzimmer des Haupttresors. Du stehst direkt vor dem Portal. Ein Terminal blinkt wild auf: 'Warnung! Mehrstufige Preisreduzierung bei Sicherheitsgeräten erkannt. Löse das Problem für die letzte Ziffer!'"
+                ]
+            },
+            schwer: {
+                intro: "Ein bösartiges Hacker-Kollektiv hat die Kernsysteme der bayerischen Landesbank verschlüsselt! Alle Konten sind gesperrt. Die Hacker verlangen kein Lösegeld, sondern fordern den leitenden IT-Forensiker heraus: Nur wer die manipulierten Prozent-Algorithmen der Banksoftware korrigiert, erhält den Deaktivierungscode für die Ransomware!",
+                safeIntro: "Du hast die Kernkonsole der Landesbank erreicht. Ein rotes Warnlicht blinkt. Der Hauptserver verlangt den 8-stelligen numerischen Systemschlüssel, um das Verschlüsselungsprogramm zu löschen!",
+                success: "System wiederhergestellt! Die Bildschirme wechseln von Rot auf Grün. Der Landesbank-Chef gratuliert dir persönlich: 'Phänomenale Arbeit! Sie haben die bayerischen Finanzen gerettet und bewiesen, dass Sie selbst unter extremem Druck hochkomplexe Prozentkalkulationen lösen können!'",
+                rooms: [
+                    "Schnittstelle 1: Das Firewall-Terminal. Die Hacker haben den Netzzugang blockiert. Um die Sperre zu umgehen, musst du berechnen, wie hoch die Versicherungszahlung der Firewall-Lizenzkosten ausfällt.",
+                    "Schnittstelle 2: Die Kühlwasser-Analyse. Ein Sensor im Kühlkreislauf meldet veränderte Werte. Berechne den exakten Prozentsatz der Seifenkonzentration in der Schienenflüssigkeit bezogen auf die Gesamtmasse!",
+                    "Schnittstelle 3: Der Lizenz-Server. Die Authentifizierung scheitert. Rekonstruiere den ursprünglichen Rechnungsbetrag (Grundwert) für neue Serverkomponenten vor Abzug des Großkundenrabatts.",
+                    "Schnittstelle 4: Der Aktien-Tracker. Ein Algorithmus simuliert Kursschwankungen eines Wertpapierfonds (erst hoch, dann runter). Berechne den Endwert des Fonds am Dienstagabend!",
+                    "Schnittstelle 5: Das Budget-Archiv. Die Hacker haben das digitale Archiv gesperrt. Ermittle die Papierkosten der Bank vor einer Sparreform (Verringerung um einen bestimmten Prozentsatz).",
+                    "Schnittstelle 6: Die USV-Notstrombatterie. Die USV entlädt sich stündlich um einen festen Prozentsatz bezogen auf die Vorstunde. Berechne die verbleibende prozentuale Restladung nach 3 Stunden!",
+                    "Schnittstelle 7: Der Drohnen-Kanal. Zur Inspektion der Schächte wird eine Spezialkamera bestellt. Berechne die gesamte Preisersparnis nach einer zweistufigen Reduzierung gegenüber dem Originalpreis.",
+                    "Schnittstelle 8: Der Zentral-Zertifikate-Server. Ein gefälschtes Goldzertifikat erlitt eine Preiskompensation (Aufschlag und anschließender Rabatt). Berechne den finalen Reingewinn in Prozent!"
+                ]
+            }
+        };
+
+        // Mathematische Aufgabendaten für alle drei Schwierigkeitsstufen (wie zuvor, exakt passend zur Story)
+        const tasks = {
+            leicht: [
+                { answer: 7, codeDigit: 7, question: "Frau Herbst hat für die Schule Kopierpapier im Wert von 100 € bestellt. Weil sie bar bezahlt, erhält sie 7 % Rabatt. Wie viele Euro spart sie ein?" },
+                { answer: 20, codeDigit: 2, question: "In einer Klasse mit 20 Kindern spielen genau 4 Kinder im Fußballverein. Wie viel Prozent der Klasse entspricht das?" },
+                { answer: 16, codeDigit: 6, question: "Im Schulgarten haben 8 Tomatenpflanzen Früchte getragen. Das sind genau 50 % aller Tomatenpflanzen. Wie viele Tomatenpflanzen gibt es insgesamt?" },
+                { answer: 10, codeDigit: 1, question: "Die ursprünglichen Kosten für die neuen Hausaufgabenhefte betrugen 1000 €. Die Expressgebühr beträgt 1%. Wie viel Euro muss Frau Meyerhöfer für die Expressgebühr bezahlen?" },
+                { answer: 400, codeDigit: 4, question: "In der Schulbibliothek gab es 500 Sachbücher. Aufgrund von Altersschäden mussten 20 % der Bücher aussortiert werden. Wie viele Sachbücher sind jetzt noch da?" },
+                { answer: 60, codeDigit: 6, question: "In der Batterie waren ursprünglich 2000mWh gespeichert. Nach mehreren Versuchen mit Glühlämpchen waren bereits 97% verbraucht. Welche Ladung in mWh ist noch in der Batterie gespeichert?" },
+                { answer: 18, codeDigit: 8, question: "Ein neuer USB-Stick für die Lehrer kostet im Handel 20 €. Herr Dollinger erhält als Bildungsrabatt 10 % Nachlass. Wie viel Euro kostet der Stick noch?" },
+                { answer: 81, codeDigit: 8, question: "Herr Klemens kauft neue Basketbälle für 100 €. Zuerst wird der Preis um 10 % reduziert. An der Kasse gibt es nochmals 10 % Rabatt auf den reduzierten Preis. Wie viel Euro kosten die Basketbälle am Ende?" }
+            ],
+            mittel: [
+                { answer: 247, codeDigit: 7, question: "Die neue gepanzerte Glastür für den Haupteingang kostet netto 1300 €. Dazu kommt die gesetzliche Mehrwertsteuer von 19 %. Wie viel Euro beträgt diese Mehrwertsteuer allein?" },
+                { answer: 5, codeDigit: 5, question: "Die maximale Traglast des Aufzugs beträgt 2400 kg. Das aktuelle Gewicht aller Insassen beträgt genau 120 kg. Wie viel Prozent der maximalen Traglast entspricht dies?" },
+                { answer: 24000, codeDigit: 4, question: "Der Bewässerungscomputer meldet: 'Durch Frost sind 25 % der Nutzpflanzen eingegangen. Das entspricht einem Verlust von 6000 Pflanzen.' Wie viele Nutzpflanzen gab es ursprünglich?" },
+                { answer: 36, codeDigit: 6, question: "Die Büromiete der Filiale betrug 800 € und wird nun wegen der Inflation um 4,5 % erhöht. Um wie viele Euro steigt die monatliche Miete?" },
+                { answer: 138, codeDigit: 3, question: "Wegen Stellenkürzungen im Archiv wurde die Belegschaft von ursprünglich 150 Mitarbeitern um 8 % verringert. Wie viele Angestellte arbeiten danach noch im Archiv?" },
+                { answer: 748, codeDigit: 8, question: "Ein großer Wassertank für die Notkühlung fasst 850 Liter. Durch ein Leck flossen leider 12 % des Inhalts ab. Wie viele Liter befinden sich jetzt noch im Tank? " },
+                { answer: 680, codeDigit: 8, question: "Ein neuer Lüftungsfilter kostet regulär 800 €. Er wird mit einem Rabatt von 15 % angeboten. Wie viel Euro kostet der Filter jetzt?" },
+                { answer: 360, codeDigit: 0, question: "Ein mobiles Sicherheits-Schnittstellengerät kostet regulär 500 €. Wegen eines kleinen Kratzers wird es um 10 % reduziert. Ein treuer Stammkunde erhält auf diesen reduzierten Preis an der Kasse nochmals 20 % Rabatt. Wie viel Euro kostet das Gerät am Ende?" }
+            ],
+            schwer: [
+                { answer: 1854, codeDigit: 4, question: "Ein neues Alarmsystem am Eingang kostet 154 500 €. Die Versicherung übernimmt kulanterweise exakt 1,2 % der Kosten. Wie viel Euro zahlt die Versicherung aus? (Runde auf eine ganze Zahl)" },
+                { answer: 12, codeDigit: 2, question: "Ein Spezialreiniger für die Aufzugsschienen besteht aus 132 g Wasser und 18 g einer chemischen Seifenkonzentration. Wie viel Prozent Seifenkonzentration enthält dieser Reiniger bezogen auf die Gesamtmasse der Mischung?" },
+                { answer: 8400, codeDigit: 8, question: "Nach Abzug von 15 % Rabatt für Großkunden zahlt die Bank für neue Serverkomponenten noch exakt 7 140 €. Wie hoch war der ursprüngliche Rechnungsbetrag ohne Rabatt in Euro?" },
+                { answer: 1369, codeDigit: 9, question: "Ein Aktienfonds der Bank im Wert von 1400 € steigt am Montag um 15 % und fällt am Dienstag wieder um 15 % des neuen Wertes. Wie viel Euro ist der Fonds am Dienstagabend wert? (Runde auf eine ganze Zahl)" },
+                { answer: 27500, codeDigit: 7, question: "Durch eine Archiv-Reform wurden die jährlichen Papierkosten um 18 % gesenkt. Die neuen Kosten belaufen sich auf 22 550 €. Wie viel Euro betrugen die Kosten vor der Reform?" },
+                { answer: 68, codeDigit: 8, question: "Ein Notfallakku entlädt sich stündlich um 12 % seines jeweiligen Vorstundenwertes. Wenn er anfangs voll aufgeladen ist (100 %), wie viel Prozent Restladung hat er theoretisch nach genau 3 Stunden? (Runde auf eine ganze Zahl)" },
+                { answer: 435, codeDigit: 5, question: "Eine Spezialkamera zur Inspektion kostet 1200 €. Erst wird sie um 15 % reduziert. Später wird der bereits reduzierte Preis im Abverkauf nochmals um 25 % gesenkt. Wie viel Euro spart man insgesamt im Vergleich zum Ursprungspreis?" },
+                { answer: 19, codeDigit: 9, question: "Ein Goldzertifikat wird vom Händler angekauft und dessen Wert zuerst um einen Spekulationsaufschlag von 40 % erhöht. Beim Weiterverkauf gewährt er dem Käufer jedoch einen Rabatt von 15 % auf diesen erhöhten Wert. Wie viel Prozent Reingewinn macht der Händler bezogen auf den ursprünglichen Ankaufspreis am Ende noch?" }
+            ]
+        };
+
+        // Spielzustand
+        let selectedDifficulty = null;
+        let activeDifficultyTasks = [];
+        let currentRoom = 'start';
+        let unlockedCodes = [null, null, null, null, null, null, null, null];
+        let safeInput = "";
+
+        // Timer Variablen
+        let startTime = null;
+        let timerInterval = null;
+        let elapsedSeconds = 0;
+
+        // Schwierigkeit auswählen
+        function selectDifficulty(diff) {
+            selectedDifficulty = diff;
+            
+            document.querySelectorAll('.diff-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.querySelector(`.diff-card.${diff}`).classList.add('selected');
+            
+            document.getElementById('startBtn').disabled = false;
+        }
+
+        // Timer starten
+        function startTimer() {
+            startTime = Date.now();
+            elapsedSeconds = 0;
+            timerInterval = setInterval(() => {
+                elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+                const minutes = Math.floor(elapsedSeconds / 60).toString().padStart(2, '0');
+                const seconds = (elapsedSeconds % 60).toString().padStart(2, '0');
+                document.getElementById('timerDisplay').innerText = `Zeit: ${minutes}:${seconds}`;
+            }, 1000);
+        }
+
+        // Timer stoppen und formatierte Zeit zurückgeben
+        function stopTimer() {
+            clearInterval(timerInterval);
+            const minutes = Math.floor(elapsedSeconds / 60);
+            const seconds = elapsedSeconds % 60;
+            return `${minutes} Minute(n) und ${seconds} Sekunde(n)`;
+        }
+
+        // Spiel starten
+        function startGame() {
+            if (!selectedDifficulty) return;
+
+            activeDifficultyTasks = tasks[selectedDifficulty];
+            const storySet = stories[selectedDifficulty];
+            
+            // Fortschrittsanzeige initialisieren
+            document.getElementById('progressArea').style.display = 'block';
+            document.getElementById('currentDiffDisplay').innerText = "Schwierigkeit: " + selectedDifficulty.toUpperCase();
+            
+            // Dynamisch die Storytexte und Fragen in die HTML-Elemente einfügen
+            for (let i = 1; i <= 8; i++) {
+                document.getElementById(`story${i}`).innerHTML = `<strong>${storySet.rooms[i-1].split(':')[0]}:</strong> ${storySet.rooms[i-1].split(':')[1]}`;
+                document.getElementById(`q${i}`).innerText = `Aufgabe: ${activeDifficultyTasks[i-1].question}`;
+            }
+
+            // Finale Story und Erfolgstexte vorbereiten
+            document.getElementById('safeStory').innerHTML = `<strong>Das Finale Schloss:</strong> ${storySet.safeIntro}`;
+            document.getElementById('successStory').innerHTML = `"${storySet.success}"`;
+
+            // Timer starten
+            startTimer();
+
+            // Wechsel zu Raum 1
+            goToRoom(1);
+        }
+
+        // Raumwechsel-Funktion
+        function goToRoom(room) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+
+            currentRoom = room;
+
+            if (room === 'start') {
+                document.getElementById('screen-start').classList.add('active');
+                document.getElementById('progressArea').style.display = 'none';
+            } else if (room === 'safe') {
+                document.getElementById('screen-safe').classList.add('active');
+                updateSafeDisplay();
+            } else if (room === 'success') {
+                const finalTime = stopTimer();
+                document.getElementById('screen-success').classList.add('active');
+                document.getElementById('finalDiffSpan').innerText = selectedDifficulty;
+                document.getElementById('finalTimeSpan').innerText = finalTime;
+            } else {
+                document.getElementById(`screen-room${room}`).classList.add('active');
+            }
+        }
+
+        // Hilfsfunktion: Bereinigt die Eingabe und extrahiert den Zahlenwert flexibel
+        function cleanAndParseInput(rawInput) {
+            if (!rawInput) return NaN;
+
+            // 1. In Kleinbuchstaben umwandeln und alle Leerzeichen entfernen
+            let clean = rawInput.toLowerCase().replace(/\s+/g, '');
+
+            // 2. Tausenderpunkte entfernen (z.B. 7.140 zu 7140) bei Geldbeträgen,
+            // aber nur, wenn danach noch 3 Ziffern ohne Komma folgen
+            clean = clean.replace(/(\d)\.(\d{3})/g, '$1$2');
+
+            // 3. Deutsches Komma durch Punkt für JavaScript-Parser ersetzen
+            clean = clean.replace(/,/g, '.');
+
+            // 4. Störende Einheiten am Ende abschneiden (%, €, Euro, Akten, Blumen, Flaschen, Pflanzen, Liter, etc.)
+            clean = clean.replace(/%|€|euro|akten|blumen|flaschen|pflanzen|liter|l|g|kg|seifenkonzentration|prozent|gewinn/g, '');
+
+            // 5. Parsen der verbleibenden Zahl
+            return parseFloat(clean);
+        }
+
+        // Antwort prüfen
+        function checkAnswer(roomNum) {
+            const inputField = document.getElementById(`ans${roomNum}`);
+            const feedbackField = document.getElementById(`fb${roomNum}`);
+            const nextButton = document.getElementById(`next${roomNum}`);
+            
+            const userAnswer = cleanAndParseInput(inputField.value);
+            const task = activeDifficultyTasks[roomNum - 1];
+
+            if (isNaN(userAnswer)) {
+                feedbackField.innerText = "Bitte gib eine gültige Zahl (mit oder ohne Einheit/Prozentzeichen) ein!";
+                feedbackField.className = "feedback error";
+                return;
+            }
+
+            // Erlaube minimale Rundungsabweichungen (Toleranz 0.5 für gerundete Werte)
+            if (Math.abs(userAnswer - task.answer) <= 0.51) {
+                feedbackField.innerHTML = `Sehr gut! Richtig gelöst. <br>Du hast ein Fragment der Codekarte freigelegt! Die gefundene Ziffer für Slot ${roomNum} lautet: <span style="font-size:1.4rem;">${task.codeDigit}</span>`;
+                feedbackField.className = "feedback success";
+                
+                unlockedCodes[roomNum - 1] = task.codeDigit;
+                const slot = document.getElementById(`slot-${roomNum}`);
+                slot.innerText = task.codeDigit;
+                slot.classList.add('unlocked');
+
+                nextButton.style.display = 'inline-block';
+                inputField.disabled = true;
+            } else {
+                feedbackField.innerText = "Das ist leider nicht die richtige Antwort. Versuche es noch einmal oder überprüfe deinen Rechenweg!";
+                feedbackField.className = "feedback error";
+            }
+        }
+
+        // Safe-Tastatur Logik
+        function pressSafe(num) {
+            if (safeInput.length < 8) {
+                safeInput += num;
+                updateSafeDisplay();
+            }
+        }
+
+        function clearSafe() {
+            safeInput = "";
+            updateSafeDisplay();
+            document.getElementById('safeFeedback').className = "feedback";
+            document.getElementById('safeFeedback').style.display = "none";
+        }
+
+        function updateSafeDisplay() {
+            let displayStr = safeInput;
+            while (displayStr.length < 8) {
+                displayStr += "-";
+            }
+            document.getElementById('safeDisplay').innerText = displayStr;
+        }
+
+        function checkSafe() {
+            let correctCode = "";
+            for (let i = 0; i < 8; i++) {
+                correctCode += activeDifficultyTasks[i].codeDigit.toString();
+            }
+
+            const feedback = document.getElementById('safeFeedback');
+
+            if (safeInput.length < 8) {
+                feedback.innerText = "Der Code muss genau 8 Stellen lang sein!";
+                feedback.className = "feedback error";
+                return;
+            }
+
+            if (safeInput === correctCode) {
+                feedback.innerText = "Code korrekt!";
+                feedback.className = "feedback success";
+                setTimeout(() => {
+                    goToRoom('success');
+                }, 1000);
+            } else {
+                feedback.innerText = "Code inkorrekt! Das System sperrt kurzzeitig... Überprüfe deine gesammelten Ziffern.";
+                feedback.className = "feedback error";
+            }
+        }
+
+        // Spiel zurücksetzen
+        function restartGame() {
+            clearInterval(timerInterval);
+            selectedDifficulty = null;
+            activeDifficultyTasks = [];
+            currentRoom = 'start';
+            unlockedCodes = [null, null, null, null, null, null, null, null];
+            safeInput = "";
+            elapsedSeconds = 0;
+
+            document.getElementById('timerDisplay').innerText = "Zeit: 00:00";
+
+            document.querySelectorAll('.diff-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.getElementById('startBtn').disabled = true;
+
+            for (let i = 1; i <= 8; i++) {
+                const inputField = document.getElementById(`ans${i}`);
+                inputField.value = "";
+                inputField.disabled = false;
+                document.getElementById(`fb${i}`).style.display = 'none';
+                document.getElementById(`next${i}`).style.display = 'none';
+                
+                const slot = document.getElementById(`slot-${i}`);
+                slot.innerText = "?";
+                slot.classList.remove('unlocked');
+            }
+
+            clearSafe();
+            goToRoom('start');
+        }
+
+        function confirmRestart() {
+            if (confirm("Möchtest du das aktuelle Breakout wirklich abbrechen und zum Hauptmenü zurückkehren? Dein bisheriger Fortschritt und die gestoppte Zeit gehen verloren.")) {
+                restartGame();
+            }
+        }
+    </script>
+</body>
+</html>
